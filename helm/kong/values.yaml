@@ -1,0 +1,44 @@
+# Kong Declarative Configuration Values
+
+# Target service
+service:
+  name: user-service
+  namespace: kong-api-ns
+  port: 80
+
+# JWT Configuration
+jwt:
+  issuer: user-service-issuer
+  secret: change-this-secret-key-in-production-use-strong-random-string
+
+# Rate Limiting
+rateLimiting:
+  enabled: true
+  minute: 100
+  policy: local
+
+# IP Restriction
+ipRestriction:
+  enabled: true
+  allowedCIDRs:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 127.0.0.1/32
+
+# CORS
+cors:
+  enabled: true
+  origins:
+    - "*"
+  methods:
+    - GET
+    - POST
+    - PUT
+    - DELETE
+    - OPTIONS
+
+# Logging
+logging:
+  enabled: true
+  path: /tmp/kong-requests.log

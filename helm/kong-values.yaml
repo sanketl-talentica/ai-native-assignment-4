@@ -1,0 +1,106 @@
+# Kong Gateway Configuration (DB-less mode)
+
+# Environment variables for Kong
+env:
+  database: "off"
+  declarative_config: /kong_dbless/kong.yaml
+  proxy_listen: 0.0.0.0:8000, 0.0.0.0:8443 ssl
+  admin_listen: "off"
+  log_level: info
+  plugins: bundled,custom-security,crowdsec-bouncer
+  trusted_ips: 0.0.0.0/0,::/0
+  real_ip_header: X-Forwarded-For
+
+# Mount declarative config from ConfigMap
+dblessConfig:
+  configMap: kong-declarative-config
+
+# Proxy service
+proxy:
+  enabled: true
+  type: NodePort
+  http:
+    enabled: true
+    servicePort: 80
+    containerPort: 8000
+    nodePort: 30080
+  tls:
+    enabled: true
+    servicePort: 443
+    containerPort: 8443
+    nodePort: 30443
+
+# Disable admin, manager, portal
+admin:
+  enabled: false
+manager:
+  enabled: false
+portal:
+  enabled: false
+portalapi:
+  enabled: false
+ingressController:
+  enabled: false
+
+# Image
+image:
+  repository: kong
+  tag: "3.5"
+
+# Resources
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+# Replicas
+replicaCount: 2
+
+# Probes - use Kong health command to avoid routing conflicts
+livenessProbe:
+  httpGet: null
+  exec:
+    command:
+      - kong
+      - health
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 5
+
+readinessProbe:
+  httpGet: null
+  exec:
+    command:
+      - kong
+      - health
+  initialDelaySeconds: 10
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 5
+
+# Service account
+serviceAccount:
+  create: true
+
+# Custom plugin deployment
+deployment:
+  kong:
+    enabled: true
+  userDefinedVolumes:
+    - name: custom-plugins
+      configMap:
+        name: kong-custom-plugin
+    - name: crowdsec-plugin
+      configMap:
+        name: kong-crowdsec-plugin
+  userDefinedVolumeMounts:
+    - name: custom-plugins
+      mountPath: /usr/local/share/lua/5.1/kong/plugins/custom-security
+      readOnly: true
+    - name: crowdsec-plugin
+      mountPath: /usr/local/share/lua/5.1/kong/plugins/crowdsec-bouncer
+      readOnly: true

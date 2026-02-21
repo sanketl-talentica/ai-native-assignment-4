@@ -1,0 +1,170 @@
+_format_version: "3.0"
+_transform: true
+
+# Services
+services:
+  - name: user-service
+    url: http://user-service.kong-api-ns.svc.cluster.local:80
+    protocol: http
+    connect_timeout: 60000
+    write_timeout: 60000
+    read_timeout: 60000
+    retries: 5
+    
+    # Routes for user-service
+    routes:
+      # Health endpoint - Public (no authentication)
+      - name: health-route
+        paths:
+          - /health
+        methods:
+          - GET
+        strip_path: false
+        preserve_host: false
+        protocols:
+          - http
+          - https
+      
+      # Login endpoint - Public (no authentication)
+      - name: login-route
+        paths:
+          - /login
+        methods:
+          - POST
+        strip_path: false
+        preserve_host: false
+        protocols:
+          - http
+          - https
+      
+      # Verify endpoint - Public (no authentication)
+      - name: verify-route
+        paths:
+          - /verify
+        methods:
+          - GET
+        strip_path: false
+        preserve_host: false
+        protocols:
+          - http
+          - https
+      
+      # Users endpoint - Protected (JWT validated by user-service)
+      - name: users-route
+        paths:
+          - /users
+        methods:
+          - GET
+          - POST
+        strip_path: false
+        preserve_host: false
+        protocols:
+          - http
+          - https
+      
+      # Root endpoint - Public
+      - name: root-route
+        paths:
+          - /
+        methods:
+          - GET
+        strip_path: false
+        preserve_host: false
+        protocols:
+          - http
+          - https
+      
+      # Docs endpoint - Public
+      - name: docs-route
+        paths:
+          - /docs
+          - /redoc
+          - /openapi.json
+        methods:
+          - GET
+        strip_path: false
+        preserve_host: false
+        protocols:
+          - http
+          - https
+      
+      # Status endpoint - Public (for health checks)
+      - name: status-route
+        paths:
+          - /status
+        methods:
+          - GET
+        strip_path: true
+        preserve_host: false
+        protocols:
+          - http
+          - https
+
+# Global plugins (apply to all routes)
+plugins:
+  # CrowdSec Bouncer - DDoS Protection
+  - name: crowdsec-bouncer
+    config:
+      crowdsec_lapi_url: "http://crowdsec-service.kong-api-ns:8080"
+      crowdsec_lapi_key: "YbPGw06YhCfvfDCPcIzvT5A97rjDyXKr/HTjJy2XFVU"
+      fail_open: true
+  
+  # Custom Security Plugin - Custom headers, JWT validation, structured logging
+  - name: custom-security
+    config:
+      log_level: info
+      add_custom_headers: true
+      enhanced_jwt_validation: true
+      structured_logging: true
+  
+  # Rate limiting - 100 requests per minute per IP
+  - name: rate-limiting
+    config:
+      minute: 100
+      policy: local
+      limit_by: ip
+      hide_client_headers: false
+  
+  # IP restriction - Allow all by default (configure as needed)
+  - name: ip-restriction
+    config:
+      allow:
+        - 0.0.0.0/0
+      deny: null
+      status: 403
+      message: "Your IP address is not allowed"
+  
+  # CORS - Allow cross-origin requests
+  - name: cors
+    config:
+      origins:
+        - "*"
+      methods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+        - OPTIONS
+      headers:
+        - Accept
+        - Authorization
+        - Content-Type
+      exposed_headers:
+        - X-Auth-Token
+      credentials: true
+      max_age: 3600
+  
+  # Request/Response logging
+  - name: file-log
+    config:
+      path: /tmp/kong-logs.log
+      reopen: true
+
+# Consumers for JWT authentication
+consumers:
+  - username: user-service-issuer
+    custom_id: user-service-001
+    jwt_secrets:
+      - key: user-service-issuer
+        algorithm: HS256
+        secret: your-secret-key-change-in-production

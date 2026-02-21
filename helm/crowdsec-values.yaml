@@ -1,0 +1,41 @@
+# CrowdSec Helm Values for Kong API Platform
+# DDoS Protection and Threat Intelligence
+# Simplified configuration for Kind cluster
+
+# Container runtime
+container_runtime: containerd
+
+# LAPI (Local API) Configuration
+lapi:
+  replicas: 1
+  
+  resources:
+    limits:
+      memory: 512Mi
+      cpu: 300m
+    requests:
+      memory: 256Mi
+      cpu: 150m
+  
+  # Environment variables - minimal setup for local testing
+  env:
+    - name: DISABLE_ONLINE_API
+      value: "true"
+    - name: DISABLE_AGENT
+      value: "false"
+  
+  # Persistent storage disabled for simplicity
+  persistentVolume:
+    enabled: false
+  
+  # Dashboard disabled
+  dashboard:
+    enabled: false
+
+# Disable agent daemonset - we'll use LAPI only with manual decisions
+agent:
+  enabled: false
+
+# Metrics
+metrics:
+  enabled: false

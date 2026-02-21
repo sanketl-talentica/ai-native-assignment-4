@@ -1,0 +1,685 @@
+{
+  "info": {
+    "name": "Kong API Platform - Complete Test Suite",
+    "description": "Comprehensive API collection for testing Kong Gateway with User Service, JWT authentication, rate limiting, custom Lua plugins, and CrowdSec DDoS protection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "12345"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Service is healthy\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.status).to.eql(\"healthy\");",
+              "    pm.expect(jsonData.service).to.eql(\"user-service\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        },
+        "description": "Health check endpoint - No authentication required"
+      },
+      "response": []
+    },
+    {
+      "name": "Login - Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Response has access token\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.access_token).to.exist;",
+              "    pm.expect(jsonData.token_type).to.eql(\"bearer\");",
+              "    ",
+              "    // Save token to environment",
+              "    pm.environment.set(\"jwt_token\", jsonData.access_token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/login",
+          "host": ["{{base_url}}"],
+          "path": ["login"]
+        },
+        "description": "Login with admin credentials and get JWT token"
+      },
+      "response": []
+    },
+    {
+      "name": "Login - User1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Login successful\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.username).to.eql(\"user1\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"user1\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/login",
+          "host": ["{{base_url}}"],
+          "path": ["login"]
+        },
+        "description": "Login with user1 credentials"
+      },
+      "response": []
+    },
+    {
+      "name": "Login - Invalid Credentials",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test(\"Error message returned\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.detail).to.exist;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"wrongpassword\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/login",
+          "host": ["{{base_url}}"],
+          "path": ["login"]
+        },
+        "description": "Test login with invalid credentials - should fail"
+      },
+      "response": []
+    },
+    {
+      "name": "Verify Token - Valid",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Token is valid\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.valid).to.be.true;",
+              "    pm.expect(jsonData.username).to.exist;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/verify",
+          "host": ["{{base_url}}"],
+          "path": ["verify"]
+        },
+        "description": "Verify JWT token validity - No authentication required"
+      },
+      "response": []
+    },
+    {
+      "name": "Verify Token - Invalid",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Token is invalid\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.valid).to.be.false;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer invalid.token.here"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/verify",
+          "host": ["{{base_url}}"],
+          "path": ["verify"]
+        },
+        "description": "Test token verification with invalid token"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Users - With JWT",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Users list returned\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData).to.be.an('array');",
+              "    pm.expect(jsonData.length).to.be.at.least(3);",
+              "});",
+              "",
+              "pm.test(\"User data structure is correct\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    var user = jsonData[0];",
+              "    pm.expect(user).to.have.property('id');",
+              "    pm.expect(user).to.have.property('username');",
+              "    pm.expect(user).to.have.property('email');",
+              "    pm.expect(user).to.not.have.property('hashed_password');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/users",
+          "host": ["{{base_url}}"],
+          "path": ["users"]
+        },
+        "description": "Get all users - JWT authentication required"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Users - Without JWT",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test(\"Unauthorized error returned\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.detail).to.exist;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/users",
+          "host": ["{{base_url}}"],
+          "path": ["users"]
+        },
+        "description": "Test accessing protected endpoint without JWT - should fail"
+      },
+      "response": []
+    },
+    {
+      "name": "Create User - With JWT",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test(\"User created successfully\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData).to.have.property('id');",
+              "    pm.expect(jsonData).to.have.property('username');",
+              "    pm.expect(jsonData).to.have.property('email');",
+              "    pm.expect(jsonData).to.not.have.property('hashed_password');",
+              "});",
+              "",
+              "pm.test(\"User data matches request\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.username).to.eql('testuser');",
+              "    pm.expect(jsonData.email).to.eql('testuser@example.com');",
+              "    pm.expect(jsonData.full_name).to.eql('Test User');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"testuser\",\n  \"email\": \"testuser@example.com\",\n  \"password\": \"testpass123\",\n  \"full_name\": \"Test User\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/users",
+          "host": ["{{base_url}}"],
+          "path": ["users"]
+        },
+        "description": "Create a new user - JWT authentication required"
+      },
+      "response": []
+    },
+    {
+      "name": "Create User - Without JWT",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test(\"Unauthorized error returned\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.detail).to.exist;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"unauthorized\",\n  \"email\": \"unauthorized@example.com\",\n  \"password\": \"pass123\",\n  \"full_name\": \"Unauthorized User\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/users",
+          "host": ["{{base_url}}"],
+          "path": ["users"]
+        },
+        "description": "Test creating user without JWT - should fail"
+      },
+      "response": []
+    },
+    {
+      "name": "Create User - Duplicate Username",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "pm.test(\"Error message about duplicate username\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.detail).to.include('already exists');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"admin\",\n  \"email\": \"newemail@example.com\",\n  \"password\": \"pass123\",\n  \"full_name\": \"Duplicate User\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/users",
+          "host": ["{{base_url}}"],
+          "path": ["users"]
+        },
+        "description": "Test creating user with duplicate username - should fail"
+      },
+      "response": []
+    },
+    {
+      "name": "Rate Limit Test",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// This test is for Kong rate limiting (100 req/min)",
+              "pm.test(\"Response received\", function () {",
+              "    if (pm.response.code === 429) {",
+              "        pm.test(\"Rate limit exceeded (expected)\", function () {",
+              "            pm.response.to.have.status(429);",
+              "        });",
+              "    } else {",
+              "        pm.test(\"Request successful\", function () {",
+              "            pm.response.to.have.status(200);",
+              "        });",
+              "    }",
+              "});",
+              "",
+              "pm.test(\"Rate limit headers present\", function () {",
+              "    pm.response.to.have.header('X-RateLimit-Limit-Minute');",
+              "    pm.response.to.have.header('X-RateLimit-Remaining-Minute');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        },
+        "description": "Use Postman Runner to send 105+ requests rapidly to test rate limiting (100 req/min)"
+      },
+      "response": []
+    },
+    {
+      "name": "Custom Headers Validation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Custom Kong headers present\", function () {",
+              "    pm.response.to.have.header('X-Kong-Custom-Security');",
+              "    pm.response.to.have.header('X-Kong-Plugin-Version');",
+              "    pm.response.to.have.header('X-Request-ID');",
+              "});",
+              "",
+              "pm.test(\"Request ID is UUID format\", function () {",
+              "    var requestId = pm.response.headers.get('X-Request-ID');",
+              "    var uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "    pm.expect(requestId).to.match(uuidRegex);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        },
+        "description": "Verify custom Lua plugin headers are injected by Kong"
+      },
+      "response": []
+    },
+    {
+      "name": "CrowdSec Protection Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 or 403\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+              "});",
+              "",
+              "pm.test(\"CrowdSec headers present\", function () {",
+              "    pm.response.to.have.header('X-CrowdSec-Action');",
+              "});",
+              "",
+              "if (pm.response.code === 200) {",
+              "    pm.test(\"IP is allowed\", function () {",
+              "        var action = pm.response.headers.get('X-CrowdSec-Action');",
+              "        pm.expect(action).to.eql('allowed');",
+              "    });",
+              "} else if (pm.response.code === 403) {",
+              "    pm.test(\"IP is banned\", function () {",
+              "        var action = pm.response.headers.get('X-CrowdSec-Action');",
+              "        pm.expect(action).to.eql('ban');",
+              "        pm.response.to.have.header('X-CrowdSec-Reason');",
+              "    });",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        },
+        "description": "Check CrowdSec DDoS protection headers and IP filtering"
+      },
+      "response": []
+    },
+    {
+      "name": "CORS Preflight Request",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 or 204\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 204]);",
+              "});",
+              "",
+              "pm.test(\"CORS headers present\", function () {",
+              "    pm.response.to.have.header('Access-Control-Allow-Origin');",
+              "    pm.response.to.have.header('Access-Control-Allow-Methods');",
+              "    pm.response.to.have.header('Access-Control-Allow-Headers');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "http://example.com"
+          },
+          {
+            "key": "Access-Control-Request-Method",
+            "value": "GET"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        },
+        "description": "Test CORS preflight request handling by Kong"
+      },
+      "response": []
+    },
+    {
+      "name": "JWT with Custom Headers",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Custom security headers present\", function () {",
+              "    pm.response.to.have.header('X-Kong-Custom-Security');",
+              "    pm.response.to.have.header('X-Request-ID');",
+              "});",
+              "",
+              "pm.test(\"Users data returned\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/users",
+          "host": ["{{base_url}}"],
+          "path": ["users"]
+        },
+        "description": "Test JWT authentication with custom Kong headers"
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "jwt_token",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
